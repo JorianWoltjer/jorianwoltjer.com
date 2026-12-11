@@ -1,15 +1,51 @@
 name: Purge Cloudflare Cache
-on: push
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: cloudflare-cache-purge
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  purge:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
     steps:
-      - name: Sleep for 3 minutes
+      # Replace this with a deployment-complete signal when one is available.
+      - name: Wait for deployment
         run: sleep 180
-        shell: bash
-      - name: Purge cache
-        uses: jakejarvis/cloudflare-purge-action@master
+
+      - name: Purge Cloudflare cache
         env:
           CLOUDFLARE_ZONE: ${{ secrets.CLOUDFLARE_ZONE }}
           CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          response="$(
+            curl \
+              --fail-with-body \
+              --silent \
+              --show-error \
+              --retry 3 \
+              --retry-all-errors \
+              --connect-timeout 10 \
+              --max-time 60 \
+              --request POST \
+              "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE}/purge_cache" \
+              --header "Authorization: Bearer ${CLOUDFLARE_TOKEN}" \
+              --header "Content-Type: application/json" \
+              --data '{"purge_everything":true}'
+          )"
+
+          jq -e '
+            if .success == true then true
+            else error("Cloudflare purge failed: \((.errors // []) | tostring)")
+            end
+          ' <<< "$response"

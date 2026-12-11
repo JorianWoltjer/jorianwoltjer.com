@@ -132,7 +132,7 @@ async fn main() {
                 .expect("Failed to read CSS text");
             css = task::spawn_blocking(move || {
                 FONT_REGEX
-                    .replace_all(&css, |caps: &Captures| {
+                    .replace_all(&css, |caps: &Captures<'_, str>| {
                         let before_url = caps.name("before_url").unwrap().as_str();
                         let variant = caps.name("variant").unwrap().as_str();
                         let name = caps.name("name").unwrap().as_str();

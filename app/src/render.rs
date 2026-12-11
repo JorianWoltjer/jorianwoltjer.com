@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use fancy_regex::Regex;
+use fancy_regex::{Captures, Regex};
 use markdown::message::Message;
 use syntect::{
     html::{ClassStyle, ClassedHTMLGenerator},
@@ -49,7 +49,7 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
     // Add IDs and links to headings
     // PS. Don't we all love parsing HTML with Regex :)
     html = HEADER_REGEX
-        .replace_all(&html, |caps: &fancy_regex::Captures| {
+        .replace_all(&html, |caps: &Captures<'_, str>| {
             let level = caps.get(1).unwrap().as_str();
             let title = caps.get(2).unwrap().as_str();
             let id = slugify(title);
@@ -59,7 +59,7 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
 
     // Syntax highlighting in code blocks
     html = CODE_BLOCK_REGEX
-        .replace_all(&html, |caps: &fancy_regex::Captures| {
+        .replace_all(&html, |caps: &Captures<'_, str>| {
             let mut lang = caps.get(1).unwrap().as_str();
             let wrap = lang.ends_with("+wrap");
             if wrap {
@@ -92,7 +92,7 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
         .to_string();
     // Figures (images and videos)
     html = IMG_REGEX
-        .replace_all(&html, |caps: &fancy_regex::Captures| {
+        .replace_all(&html, |caps: &Captures<'_, str>| {
             let src = caps.get(1).unwrap().as_str();
             let alt = caps.get(2).unwrap().as_str();
             let content = if src.ends_with(".mp4") {

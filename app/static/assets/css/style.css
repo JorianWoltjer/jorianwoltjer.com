@@ -196,7 +196,8 @@ header {
 
         &[href*="book"]::after {
           content: "\f02d";
-          font-family: "Font Awesome 6 Free";
+          font-family: var(--fa-style-family-classic);
+          font-weight: 900;
           color: var(--color-primary);
           background-color: var(--gray-3);
           position: absolute;
@@ -782,6 +783,12 @@ article {
     font-size: 0.8em;
     border-radius: 0.5ch;
   }
+  li > .code-block {
+    margin-top: 0.5rem;
+  }
+  li > p + .code-block {
+    margin-top: 0;
+  }
   hr {
     border-color: var(--gray-3);
   }
@@ -907,6 +914,10 @@ iframe {
   overflow: hidden;
   font-size: 0.9rem;
 
+  &:last-child {
+    margin-bottom: 0;
+  }
+
   .code-block-header {
     font-family: var(--font-monospace);
     color: var(--gray-8);
@@ -977,8 +988,11 @@ iframe {
 }
 blockquote {
   width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  gap: 0.5rem;
   padding: 0.3rem 0.6rem;
   margin: 0;
   margin-bottom: 1rem;
@@ -989,7 +1003,11 @@ blockquote {
   font-size: 90%;
   background: var(--gray-3);
 
-  p {
+  > * {
+    margin: 0;
+    min-width: 0;
+  }
+  > .code-block {
     margin: 0;
   }
   code:not(pre code) {
