@@ -815,7 +815,7 @@ article {
   video {
     max-width: 40rem;
     max-height: 20rem;
-    /* width and height will be increased by JS */
+    /* width and height may be increased by JS */
     object-fit: contain;
     border: 2px solid var(--gray-3);
   }

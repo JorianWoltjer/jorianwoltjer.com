@@ -32,25 +32,6 @@ if (tocOl.querySelectorAll("li").length > 0) {
   tocWrapper.classList.remove('hidden');
 }
 
-// Make headers clickable
-article.querySelectorAll('h2, h3, h4, h5, h6').forEach(header => {
-  if (!header.id) return;
-  header.replaceChildren(t`<a href="#${header.id}">${header.childNodes}</a>`);
-});
-
-// Code blocks
-article.querySelectorAll('pre:has(code)').forEach(block => {
-  const language = block.querySelector("code").dataset.lang || '';
-  block.replaceWith(t`
-    <div class="code-block">
-      <div class="code-block-header">
-        <span>${language}</span>
-        <i class="fa-solid fa-copy copy"></i>
-      </div>
-      ${block}
-    </div>
-  `);
-});
 // Copy code blocks
 article.querySelectorAll('.code-block .copy').forEach(button => {
   button.addEventListener('click', () => {

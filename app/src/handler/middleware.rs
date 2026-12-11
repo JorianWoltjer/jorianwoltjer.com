@@ -25,10 +25,6 @@ pub async fn generic_middleware(req: Request<Body>, next: Next) -> Result<Respon
     let (mut parts, body) = req.into_parts();
 
     // Extract parts for later
-    let is_same_origin = parts
-        .headers
-        .get("Sec-Fetch-Site")
-        .is_some_and(|v| v == "same-origin" || v == "none");
     let uri = parts.uri.to_string();
     // Generate CSP nonce
     let mut bytes = [0; 16];
@@ -55,10 +51,7 @@ pub async fn generic_middleware(req: Request<Body>, next: Next) -> Result<Respon
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().unwrap());
     headers.insert(header::X_FRAME_OPTIONS, "DENY".parse().unwrap());
     headers.insert(header::REFERRER_POLICY, "same-origin".parse().unwrap()); // Required for view transitions (Navigation API)
-    if !is_same_origin {
-        // Set conditionally, because page transitions don't support it
-        headers.insert("Cross-Origin-Opener-Policy", "same-origin".parse().unwrap());
-    }
+    headers.insert("Cross-Origin-Opener-Policy", "same-origin".parse().unwrap());
     headers.insert(
         "Cross-Origin-Resource-Policy",
         "same-origin".parse().unwrap(),
