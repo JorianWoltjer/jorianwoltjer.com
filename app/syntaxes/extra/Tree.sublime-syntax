@@ -1,0 +1,45 @@
+%YAML 1.2
+---
+name: Tree
+file_extensions:
+  - tree
+scope: text.tree
+
+variables:
+  indentation: '(?:(?:│|\|)   |    )*'
+  branch: '(?:(?:├──|└──|│──|\|--|\+--|\\--|`--) ?)?'
+  prefix: '{{indentation}}{{branch}}'
+  annotation: '((?:<--).*)?'
+
+contexts:
+  main:
+    # Omitted parts of a tree.
+    - match: '^({{prefix}})(\s*)(\.{3})(.*)$'
+      captures:
+        1: comment.line.tree
+        3: comment.line.ellipsis.tree
+        4: comment.line.ellipsis.tree
+
+    # Directories explicitly marked with a trailing slash.
+    - match: '^({{prefix}})(\s*)(.+?)(/)(\s*){{annotation}}$'
+      captures:
+        1: comment.line.tree
+        3: entity.name.section.directory.tree
+        4: punctuation.separator.path.tree
+        6: comment.line.annotation.tree
+
+    # Files with an extension. The final extension is highlighted separately.
+    - match: '^({{prefix}})(\s*)(.+?)(\.)([[:alnum:]][[:alnum:]_-]*)(\s*){{annotation}}$'
+      captures:
+        1: comment.line.tree
+        3: string.unquoted.filename.tree
+        4: punctuation.separator.extension.tree
+        5: support.function.file-extension.tree
+        7: comment.line.annotation.tree
+
+    # Extensionless files and directories not marked with a trailing slash.
+    - match: '^({{prefix}})(\s*)(\S.*?)(\s*){{annotation}}$'
+      captures:
+        1: comment.line.tree
+        3: string.unquoted.filename.tree
+        5: comment.line.annotation.tree

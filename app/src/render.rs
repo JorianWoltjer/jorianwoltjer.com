@@ -17,6 +17,14 @@ static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(|| {
     syntax_builder.build()
 });
 
+fn capitalize(value: &str) -> String {
+    let mut chars = value.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
 fn slugify(title: &str) -> String {
     SLUG_REGEX
         .replace_all(title, "-")
@@ -73,9 +81,25 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
             .strip_suffix("+wrap")
             .map_or((language.as_str(), false), |language| (language, true));
 
-        let syntax = SYNTAXES
-            .find_syntax_by_token(language)
-            .unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
+        let syntax_token = match language.to_ascii_lowercase().as_str() {
+            "regex" => "re",
+            "arduino" => "cpp",
+            "nunjucks" => "jinja2",
+            "apache" => "Apache Conf",
+            "assembly" => "asm",
+            _ => language,
+        };
+        let syntax = SYNTAXES.find_syntax_by_token(syntax_token);
+        let display_language = match language.to_ascii_lowercase().as_str() {
+            "bash" | "sh" => "Bash".to_owned(),
+            "http" => "HTTP".to_owned(),
+            "conf" => "Configuration".to_owned(),
+            "svg" => "SVG".to_owned(),
+            "log" => "Log".to_owned(),
+            "arduino" => "Arduino".to_owned(),
+            _ => syntax.map_or_else(|| capitalize(language), |syntax| syntax.name.clone()),
+        };
+        let syntax = syntax.unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
         let mut html_generator = ClassedHTMLGenerator::new_with_class_style(
             syntax,
             &SYNTAXES,
@@ -89,7 +113,7 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
 
         code.set_html(html_generator.finalize());
         code.remove_attr("class");
-        code.set_attr("data-lang", language);
+        code.set_attr("data-lang", &display_language);
         if wrap {
             code.add_class("wrap");
         }
@@ -216,11 +240,64 @@ mod tests {
                 .select_single(".code-block-header span")
                 .text()
                 .as_ref(),
-            "rust"
+            "Rust"
         );
-        assert_eq!(code.attr("data-lang").as_deref(), Some("rust"));
+        assert_eq!(code.attr("data-lang").as_deref(), Some("Rust"));
         assert!(code.has_class("wrap"));
         assert_eq!(code.text().as_ref(), "fn main() {}\n");
+    }
+
+    #[test]
+    fn displays_readable_code_block_languages() {
+        for (language, expected) in [
+            ("js", "JavaScript"),
+            ("py", "Python"),
+            ("bash", "Bash"),
+            ("sh", "Bash"),
+            ("http", "HTTP"),
+            ("conf", "Configuration"),
+            ("SVG", "SVG"),
+            ("Log", "Log"),
+            ("RegEx", "Regular Expression"),
+            ("Arduino", "Arduino"),
+            ("Nunjucks", "Jinja2"),
+            ("Apache", "Apache Conf"),
+            ("Assembly", "Assembly (x86_64)"),
+            ("tree", "Tree"),
+            ("payload", "Payload"),
+        ] {
+            let document = render(&format!("```{language}\ntest\n```"));
+            let block = document.select_single(".code-block");
+
+            assert_eq!(
+                block
+                    .select_single(".code-block-header span")
+                    .text()
+                    .as_ref(),
+                expected
+            );
+            assert_eq!(
+                block.select_single("code").attr("data-lang").as_deref(),
+                Some(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn highlights_directory_trees() {
+        let document = render(
+            "```tree\nroot/\n├── src/\n├── Dockerfile\n│   ...\n└── main.rs  <-- important\n```",
+        );
+        let code = document.select_single("code");
+
+        assert!(code.select_single(".hl-comment").exists());
+        assert!(code.select_single(".hl-comment.hl-ellipsis").exists());
+        assert!(code.select_single(".hl-entity.hl-name.hl-section").exists());
+        assert!(code.select_single(".hl-string.hl-filename").exists());
+        assert!(code
+            .select_single(".hl-support.hl-function.hl-file-extension")
+            .exists());
+        assert!(code.select_single(".hl-comment.hl-annotation").exists());
     }
 
     #[test]
