@@ -239,7 +239,7 @@ impl FolderContents {
         let contents_posts = sqlx::query_as!(
             Post,
             r#"SELECT p.id, folder, slug, title, description, img, points, views, featured, hidden, autorelease, timestamp, 
-                array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+                array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
                 FROM posts p WHERE NOT hidden AND (folder = $1) ORDER BY timestamp DESC"#,
             folder.id
         )

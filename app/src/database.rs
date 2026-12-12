@@ -14,7 +14,7 @@ pub async fn get_post(state: &AppState, slug: &str) -> Result<Option<PostFull>, 
     not_found_option(sqlx::query_as!(
         PostFull,
         r#"SELECT p.id, folder, slug, title, description, img, markdown, html, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE NOT hidden AND slug = $1"#,
         slug
     )
@@ -26,7 +26,7 @@ pub async fn get_post_as_admin(state: &AppState, id: i32) -> Result<Option<PostF
     not_found_option(sqlx::query_as!(
         PostFull,
         r#"SELECT p.id, folder, slug, title, description, img, markdown, html, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE p.id = $1"#,
         id
     )
@@ -41,7 +41,7 @@ pub async fn get_post_hidden(
     not_found_option(sqlx::query_as!(
         PostFull,
         r#"SELECT p.id, folder, slug, title, description, img, markdown, html, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE p.id = $1"#,
         verified_id.0
     )
@@ -53,7 +53,7 @@ pub async fn get_posts(state: &AppState) -> Result<Vec<Post>, sqlx::Error> {
     sqlx::query_as!(
         Post,
         r#"SELECT p.id, folder, slug, title, description, img, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE NOT hidden ORDER BY timestamp DESC"#
     )
     .fetch_all(&state.db)
@@ -64,7 +64,7 @@ pub async fn get_hidden_posts(state: &AppState) -> Result<Vec<HiddenPost>, sqlx:
     let posts = sqlx::query_as!(
         Post,
         r#"SELECT p.id, folder, slug, title, description, img, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE hidden ORDER BY timestamp DESC"#
     )
     .fetch_all(&state.db)
@@ -169,7 +169,7 @@ pub async fn get_featured_content(state: &AppState) -> Result<Vec<Content>, sqlx
     let contents_posts = sqlx::query_as!(
         Post,
         r#"SELECT p.id, folder, slug, title, description, img, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE NOT hidden AND featured ORDER BY timestamp DESC"#
     )
     .fetch_all(&state.db)
@@ -201,7 +201,7 @@ pub async fn get_latest_content(
     let contents_posts = sqlx::query_as!(
         PostFull,
         r#"SELECT p.id, folder, slug, title, description, img, markdown, html, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE NOT hidden ORDER BY timestamp DESC LIMIT $1"#,
         limit
     )
@@ -240,7 +240,7 @@ pub async fn add_view(state: &AppState, id: i32) -> Result<Option<i32>, sqlx::Er
 }
 
 pub async fn get_tags(state: &AppState) -> Result<Vec<Tag>, sqlx::Error> {
-    sqlx::query_as!(Tag, "SELECT id, name, color FROM tags ORDER BY name")
+    sqlx::query_as!(Tag, "SELECT id, name, color FROM tags ORDER BY id")
         .fetch_all(&state.db)
         .await
 }
@@ -255,7 +255,7 @@ pub async fn search_posts(state: &AppState, query: &str) -> Result<Vec<PostFull>
         'MaxFragments=2, MaxWords=10, MinWords=5, StartSel={~, StopSel=~}') as "markdown!", 
         '' as "html!", img, points, views, featured, hidden, autorelease, timestamp, 
         array(SELECT (t.id, t.name, t.color) FROM post_tags 
-        JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+        JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
     FROM posts p JOIN websearch_to_tsquery('english', $1) query 
         ON (numnode(query) = 0 OR query @@ ts)
     WHERE NOT hidden
@@ -271,7 +271,7 @@ pub async fn get_posts_paginated(state: &AppState, page: u32) -> Result<Vec<Post
     sqlx::query_as!(
         Post,
         r#"SELECT p.id, folder, slug, title, description, img, points, views, featured, hidden, autorelease, timestamp, 
-            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id) as "tags!: Vec<Tag>"
+            array(SELECT (t.id, t.name, t.color) FROM post_tags JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
             FROM posts p WHERE NOT hidden ORDER BY timestamp DESC LIMIT $1 OFFSET $2"#,
         POSTS_PER_PAGE as i64,
         offset as i64

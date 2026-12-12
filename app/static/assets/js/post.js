@@ -37,9 +37,11 @@ article.querySelectorAll('.code-block .copy').forEach(button => {
   button.addEventListener('click', () => {
     const code = button.closest('.code-block').querySelector('code');
     navigator.clipboard.writeText(code.textContent).then(() => {
+      button.classList.remove('fa-copy');
       button.classList.add('fa-check');
       setTimeout(() => {
         button.classList.remove('fa-check');
+        button.classList.add('fa-copy');
       }, 1000);
     });
   });

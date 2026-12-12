@@ -66,10 +66,14 @@ pub async fn post_preview(
 
     let html = markdown_to_html(&post.markdown).map_err(internal_error)?;
 
-    let tags = sqlx::query_as!(Tag, "SELECT * FROM tags WHERE id = ANY($1)", &post.tags)
-        .fetch_all(&state.db)
-        .await
-        .map_err(internal_error)?;
+    let tags = sqlx::query_as!(
+        Tag,
+        "SELECT id, name, color FROM tags WHERE id = ANY($1) ORDER BY id",
+        &post.tags
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal_error)?;
 
     let post = PostFull {
         id: 0,

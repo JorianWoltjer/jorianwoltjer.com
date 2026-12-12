@@ -5,7 +5,7 @@ use fancy_regex::Regex;
 use markdown::message::Message;
 use syntect::{
     html::{ClassStyle, ClassedHTMLGenerator},
-    parsing::{SyntaxSet, SyntaxSetBuilder},
+    parsing::{SyntaxReference, SyntaxSet, SyntaxSetBuilder},
     util::LinesWithEndings,
 };
 
@@ -23,6 +23,33 @@ fn capitalize(value: &str) -> String {
         .next()
         .map(|first| first.to_uppercase().chain(chars).collect())
         .unwrap_or_default()
+}
+
+fn display_language(language: &str) -> (String, &'static SyntaxReference, bool) {
+    let (language, wrap) = language
+        .strip_suffix("+wrap")
+        .map_or((language, false), |language| (language, true));
+    let syntax_token = match language.to_ascii_lowercase().as_str() {
+        "regex" => "re",
+        "arduino" => "cpp",
+        "nunjucks" => "jinja2",
+        "apache" => "Apache Conf",
+        "assembly" => "asm",
+        _ => language,
+    };
+    let syntax = SYNTAXES.find_syntax_by_token(syntax_token);
+    let display = match language.to_ascii_lowercase().as_str() {
+        "bash" | "sh" => "Bash".to_owned(),
+        "http" => "HTTP".to_owned(),
+        "conf" => "Configuration".to_owned(),
+        "svg" => "SVG".to_owned(),
+        "log" => "Log".to_owned(),
+        "arduino" => "Arduino".to_owned(),
+        _ => syntax.map_or_else(|| capitalize(language), |syntax| syntax.name.clone()),
+    };
+    let syntax = syntax.unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
+
+    (display, syntax, wrap)
 }
 
 fn slugify(title: &str) -> String {
@@ -67,56 +94,55 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
         heading.append_child(&link);
     }
 
-    // Syntax highlighting in code blocks
+    // Code blocks
     for code in &document.select("pre > code") {
-        let Some(language) = code.class().and_then(|class| {
+        let language = code.class().and_then(|class| {
             class
                 .split_ascii_whitespace()
                 .find_map(|class| class.strip_prefix("language-"))
                 .map(str::to_owned)
-        }) else {
-            continue;
-        };
-        let (language, wrap) = language
-            .strip_suffix("+wrap")
-            .map_or((language.as_str(), false), |language| (language, true));
+        });
+        let display_language = if let Some(language) = language {
+            let (display_language, syntax, wrap) = display_language(&language);
+            let mut html_generator = ClassedHTMLGenerator::new_with_class_style(
+                syntax,
+                &SYNTAXES,
+                ClassStyle::SpacedPrefixed { prefix: "hl-" },
+            );
+            for line in LinesWithEndings::from(&code.text()) {
+                html_generator
+                    .parse_html_for_line_which_includes_newline(line)
+                    .unwrap();
+            }
 
-        let syntax_token = match language.to_ascii_lowercase().as_str() {
-            "regex" => "re",
-            "arduino" => "cpp",
-            "nunjucks" => "jinja2",
-            "apache" => "Apache Conf",
-            "assembly" => "asm",
-            _ => language,
-        };
-        let syntax = SYNTAXES.find_syntax_by_token(syntax_token);
-        let display_language = match language.to_ascii_lowercase().as_str() {
-            "bash" | "sh" => "Bash".to_owned(),
-            "http" => "HTTP".to_owned(),
-            "conf" => "Configuration".to_owned(),
-            "svg" => "SVG".to_owned(),
-            "log" => "Log".to_owned(),
-            "arduino" => "Arduino".to_owned(),
-            _ => syntax.map_or_else(|| capitalize(language), |syntax| syntax.name.clone()),
-        };
-        let syntax = syntax.unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
-        let mut html_generator = ClassedHTMLGenerator::new_with_class_style(
-            syntax,
-            &SYNTAXES,
-            ClassStyle::SpacedPrefixed { prefix: "hl-" },
-        );
-        for line in LinesWithEndings::from(&code.text()) {
-            html_generator
-                .parse_html_for_line_which_includes_newline(line)
-                .unwrap();
-        }
+            code.set_html(html_generator.finalize());
+            code.remove_attr("class");
+            if wrap {
+                code.add_class("wrap");
+            }
 
-        code.set_html(html_generator.finalize());
-        code.remove_attr("class");
-        code.set_attr("data-lang", &display_language);
-        if wrap {
-            code.add_class("wrap");
-        }
+            display_language
+        } else {
+            String::new()
+        };
+
+        let block = code.parent();
+        let block = *block.nodes().first().unwrap();
+        let wrapper = document.tree.new_element("div");
+        wrapper.set_attr("class", "code-block");
+        block.insert_before(&wrapper);
+
+        let header = document.tree.new_element("div");
+        header.set_attr("class", "code-block-header");
+        let language = document.tree.new_element("span");
+        language.append_child(&document.tree.new_text(display_language));
+        header.append_child(&language);
+        let copy = document.tree.new_element("i");
+        copy.set_attr("class", "fa-solid fa-copy copy");
+        header.append_child(&copy);
+
+        wrapper.append_child(&header);
+        wrapper.append_child(&block);
     }
 
     // Figures (images and videos)
@@ -175,31 +201,6 @@ pub fn markdown_to_html(markdown: &str) -> Result<String, Message> {
         figure.append_child(&caption);
     }
 
-    // Code block headers
-    for block in &document.select("pre") {
-        let code = block.select_single("code");
-        if code.is_empty() {
-            continue;
-        }
-
-        let block = *block.nodes().first().unwrap();
-        let wrapper = document.tree.new_element("div");
-        wrapper.set_attr("class", "code-block");
-        block.insert_before(&wrapper);
-
-        let header = document.tree.new_element("div");
-        header.set_attr("class", "code-block-header");
-        let language = document.tree.new_element("span");
-        language.append_child(&document.tree.new_text(code.attr_or("data-lang", "")));
-        header.append_child(&language);
-        let copy = document.tree.new_element("i");
-        copy.set_attr("class", "fa-solid fa-copy copy");
-        header.append_child(&copy);
-
-        wrapper.append_child(&header);
-        wrapper.append_child(&block);
-    }
-
     // Open non-fragment links in a new tab
     for anchor in &document.select("a[href]") {
         if !anchor.attr("href").unwrap().starts_with('#') {
@@ -242,7 +243,7 @@ mod tests {
                 .as_ref(),
             "Rust"
         );
-        assert_eq!(code.attr("data-lang").as_deref(), Some("Rust"));
+        assert!(!code.has_attr("data-lang"));
         assert!(code.has_class("wrap"));
         assert_eq!(code.text().as_ref(), "fn main() {}\n");
     }
@@ -276,10 +277,7 @@ mod tests {
                     .as_ref(),
                 expected
             );
-            assert_eq!(
-                block.select_single("code").attr("data-lang").as_deref(),
-                Some(expected)
-            );
+            assert!(!block.select_single("code").has_attr("data-lang"));
         }
     }
 
