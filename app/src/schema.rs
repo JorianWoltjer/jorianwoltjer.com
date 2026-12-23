@@ -7,6 +7,8 @@ use crate::{handler::sign, AppState};
 #[derive(Deserialize, JsonSchema)]
 pub struct Login {
     pub password: String,
+    #[serde(rename = "cf-turnstile-response")]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, JsonSchema)]

@@ -51,6 +51,7 @@ pub struct AboutTemplate {
 pub struct LoginTemplate {
     pub middleware: MiddlewareData,
     pub metadata: Metadata,
+    pub turnstile_enabled: bool,
 }
 
 #[derive(Template)]

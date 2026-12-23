@@ -1,5 +1,5 @@
 {% extends "base.html" %} {% block scripts %}
-<script src="/assets/js/new_folder.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/new_folder.js"></script>
 {% endblock %} {% block main %}
 <h1>Create Folder</h1>
 {% if let Some(folder) = existing_folder %}

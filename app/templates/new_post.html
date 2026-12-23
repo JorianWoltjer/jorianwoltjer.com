@@ -1,5 +1,5 @@
 {% extends "base.html" %} {% block scripts %}
-<script src="/assets/js/new_post.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/new_post.js"></script>
 {% endblock %} {% block main %}
 <h1>Create Post</h1>
 {% if let Some(post) = existing_post %}

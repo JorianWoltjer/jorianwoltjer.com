@@ -1,6 +1,6 @@
 {% extends "base.html" %} {% block scripts %}
-<script src="/assets/vendor/tsparticles.slim.bundle.min.js"></script>
-<script src="/assets/js/index.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/vendor/tsparticles.slim.bundle.min.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/index.js"></script>
 {% endblock %} {% block main %}
 <div class="center home-page loading">
   <h1>

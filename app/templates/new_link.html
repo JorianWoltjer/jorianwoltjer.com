@@ -1,5 +1,5 @@
 {% extends "base.html" %} {% block scripts %}
-<script src="/assets/js/new_link.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/new_link.js"></script>
 {% endblock %} {% block main %}
 <h1>Create Link</h1>
 {% if let Some(link) = existing_link %}

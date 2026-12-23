@@ -1,5 +1,5 @@
 {% extends "base.html" %} {% block scripts %}
-<script src="/assets/js/search.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/search.js"></script>
 {% endblock %}{% block main %}
 <h1>Search</h1>
 <div class="input-label search-bar">

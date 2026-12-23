@@ -1,10 +1,20 @@
 {% extends "base.html" %} {% block scripts %}
-<script src="/assets/js/login.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/login.js"></script>
+{% if turnstile_enabled %}
+<script nonce="{{ middleware.nonce }}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{% endif %}
 {% endblock %} {% block main %}
-<form id="login-form" class="center-box" action="/login" method="post">
-  <h1>Admin login</h1>
-  <div id="alert" class="alert error"></div>
-  <input type="password" name="password" placeholder="Password..." required autofocus />
-  <button type="submit">Submit</button>
-</form>
+<div class="login-page">
+  <form id="login-form" class="center-box" action="/login" method="post">
+    <h1>Admin login</h1>
+    <div id="alert" class="alert error"></div>
+    <input type="password" name="password" placeholder="Password..." required autofocus />
+    <button type="submit"{% if turnstile_enabled %} disabled{% endif %}>Submit</button>
+  </form>
+  {% if turnstile_enabled %}
+  <div id="login-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAG-PI-nh-pJahiiK" data-action="admin_login" data-size="normal" data-theme="dark"
+    data-callback="setTurnstileToken" data-expired-callback="clearTurnstileToken"
+    data-error-callback="clearTurnstileToken" data-timeout-callback="clearTurnstileToken"></div>
+  {% endif %}
+</div>
 {% endblock %}

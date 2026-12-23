@@ -1,6 +1,6 @@
 {% extends "base.html" %} {% block scripts %}
 <link rel="stylesheet" href="/assets/css/theme.css" />
-<script src="/assets/js/post.js"></script>
+<script nonce="{{ middleware.nonce }}" src="/assets/js/post.js"></script>
 {% endblock %} {% block main %}
 <article data-id="{{ post.id }}">
   <nav>

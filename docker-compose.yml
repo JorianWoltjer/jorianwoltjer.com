@@ -9,6 +9,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://app:${DB_PASSWORD}@db/postgres
       - PORT=80
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
     networks:
       - website
     ports:

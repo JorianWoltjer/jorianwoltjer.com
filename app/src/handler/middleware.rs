@@ -62,12 +62,12 @@ pub async fn generic_middleware(req: Request<Body>, next: Next) -> Result<Respon
         format!(
             "\
 default-src 'none'; \
-script-src 'self' 'nonce-{nonce}'; \
+script-src 'nonce-{nonce}'; \
 style-src 'self'; \
 connect-src 'self'; \
 img-src 'self' data:; \
 font-src 'self'; \
-frame-src 'self' https://www.youtube-nocookie.com https://yeswehack.github.io/Dom-Explorer/frame; \
+frame-src 'self' https://www.youtube-nocookie.com https://yeswehack.github.io/Dom-Explorer/frame https://challenges.cloudflare.com; \
 media-src 'self'; \
 manifest-src 'self'; \
 frame-ancestors 'none'; \
@@ -94,7 +94,7 @@ require-trusted-types-for 'script'"
     );
 
     // Redirect to login if 401
-    if response.status() == StatusCode::UNAUTHORIZED && uri.split('?').next().unwrap() != "/login" {
+    if response.status() == StatusCode::UNAUTHORIZED && uri.split('?').next() != Some("/login") {
         let redirect = format!("/login?back={}", urlencoding::encode(&uri));
         response = Redirect::temporary(&redirect).into_response()
     }
