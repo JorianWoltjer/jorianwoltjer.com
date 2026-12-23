@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, folder, slug, \n        ts_headline('english', title, query, 'StartSel={~, StopSel=~},HighlightAll=true') as \"title!\", \n        ts_headline('english', description, query, 'StartSel={~, StopSel=~},HighlightAll=true') as \"description!\", \n        ts_headline('english', plain_text, query, \n        'MaxFragments=2, MaxWords=10, MinWords=5, StartSel={~, StopSel=~}') as \"markdown!\", \n        '' as \"html!\", img, points, views, featured, hidden, autorelease, timestamp, \n        array(SELECT (t.id, t.name, t.color) FROM post_tags \n        JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as \"tags!: Vec<Tag>\"\n    FROM posts p JOIN websearch_to_tsquery('english', $1) query \n        ON (numnode(query) = 0 OR query @@ ts)\n    WHERE NOT hidden\n    ORDER BY ts_rank_cd(ts, query) DESC LIMIT 5",
+  "query": "WITH search AS MATERIALIZED (\n        SELECT\n            websearch_to_tsquery('english', $1) AS match_q,\n            (\n                SELECT COALESCE(string_agg(\n                    array_to_tsvector(ARRAY[term])::text, ' | ' ORDER BY term\n                ), '')::tsquery\n                FROM unnest(\n                    (tsvector_to_array(to_tsvector('english', $1)))[1:16]\n                ) AS terms(term)\n            ) AS headline_q\n        WHERE octet_length($1::text) <= 256\n    )\n    SELECT p.id, folder, slug,\n        ts_headline('english', title, headline_q,\n            'StartSel={~, StopSel=~},HighlightAll=true') AS \"title!\",\n        ts_headline('english', description, headline_q,\n            'StartSel={~, StopSel=~},HighlightAll=true') AS \"description!\",\n        ts_headline('english', plain_text, headline_q,\n            'MaxFragments=2, MaxWords=10, MinWords=5, StartSel={~, StopSel=~}') AS \"markdown!\",\n        '' AS \"html!\", img, points, views, featured, hidden, autorelease, timestamp,\n        ARRAY(SELECT (t.id, t.name, t.color) FROM post_tags\n            JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id)\n            AS \"tags!: Vec<Tag>\"\n    FROM posts p CROSS JOIN search\n    WHERE NOT hidden\n      AND numnode(match_q) <= 32\n      AND (numnode(match_q) = 0 OR match_q @@ ts)\n    ORDER BY ts_rank_cd(ts, match_q) DESC\n    LIMIT 5",
   "describe": {
     "columns": [
       {
@@ -167,5 +167,5 @@
       null
     ]
   },
-  "hash": "9cfc8abb1751d07e59811f3675e397f6e8dbc0339f6a1a6b9ecf0b2ab8ed7d9f"
+  "hash": "1008c0cc52195fd7567f0dce4ec6142ff8ad9fa88ded2659a3c980f67ce8e264"
 }

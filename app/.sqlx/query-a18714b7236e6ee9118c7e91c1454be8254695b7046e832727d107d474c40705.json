@@ -6,7 +6,13 @@
       {
         "ordinal": 0,
         "name": "value",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "secrets",
+            "name": "value"
+          }
+        }
       }
     ],
     "parameters": {

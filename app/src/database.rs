@@ -246,20 +246,43 @@ pub async fn get_tags(state: &AppState) -> Result<Vec<Tag>, sqlx::Error> {
 }
 
 pub async fn search_posts(state: &AppState, query: &str) -> Result<Vec<PostFull>, sqlx::Error> {
+    if query.len() > 256 {
+        return Ok(Vec::new());
+    }
+
+    // ts_headline() is vulnerable to DoS if query is directly provided. Sanitize it first
     sqlx::query_as!(
         PostFull,
-        r#"SELECT p.id, folder, slug, 
-        ts_headline('english', title, query, 'StartSel={~, StopSel=~},HighlightAll=true') as "title!", 
-        ts_headline('english', description, query, 'StartSel={~, StopSel=~},HighlightAll=true') as "description!", 
-        ts_headline('english', plain_text, query, 
-        'MaxFragments=2, MaxWords=10, MinWords=5, StartSel={~, StopSel=~}') as "markdown!", 
-        '' as "html!", img, points, views, featured, hidden, autorelease, timestamp, 
-        array(SELECT (t.id, t.name, t.color) FROM post_tags 
-        JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id) as "tags!: Vec<Tag>"
-    FROM posts p JOIN websearch_to_tsquery('english', $1) query 
-        ON (numnode(query) = 0 OR query @@ ts)
+        r#"WITH search AS MATERIALIZED (
+        SELECT
+            websearch_to_tsquery('english', $1) AS match_q,
+            (
+                SELECT COALESCE(string_agg(
+                    array_to_tsvector(ARRAY[term])::text, ' | ' ORDER BY term
+                ), '')::tsquery
+                FROM unnest(
+                    (tsvector_to_array(to_tsvector('english', $1)))[1:16]
+                ) AS terms(term)
+            ) AS headline_q
+        WHERE octet_length($1::text) <= 256
+    )
+    SELECT p.id, folder, slug,
+        ts_headline('english', title, headline_q,
+            'StartSel={~, StopSel=~},HighlightAll=true') AS "title!",
+        ts_headline('english', description, headline_q,
+            'StartSel={~, StopSel=~},HighlightAll=true') AS "description!",
+        ts_headline('english', plain_text, headline_q,
+            'MaxFragments=2, MaxWords=10, MinWords=5, StartSel={~, StopSel=~}') AS "markdown!",
+        '' AS "html!", img, points, views, featured, hidden, autorelease, timestamp,
+        ARRAY(SELECT (t.id, t.name, t.color) FROM post_tags
+            JOIN tags t ON t.id = tag_id WHERE post_id = p.id ORDER BY t.id)
+            AS "tags!: Vec<Tag>"
+    FROM posts p CROSS JOIN search
     WHERE NOT hidden
-    ORDER BY ts_rank_cd(ts, query) DESC LIMIT 5"#,
+      AND numnode(match_q) <= 32
+      AND (numnode(match_q) = 0 OR match_q @@ ts)
+    ORDER BY ts_rank_cd(ts, match_q) DESC
+    LIMIT 5"#,
         query
     )
     .fetch_all(&state.db)

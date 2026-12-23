@@ -524,10 +524,12 @@ pub async fn get_search(
 
 pub async fn get_search_ws(ws: WebSocketUpgrade, state: State<AppState>) -> Response {
     println!("WebSocket: Incoming connection");
-    ws.on_upgrade(|socket| async move {
-        println!("WebSocket: handling...");
-        handle_ws_search(socket, &state).await
-    })
+    ws.max_message_size(2048)
+        .max_frame_size(2048)
+        .on_upgrade(|socket| async move {
+            println!("WebSocket: handling...");
+            handle_ws_search(socket, &state).await
+        })
 }
 
 #[derive(Deserialize)]
@@ -551,7 +553,7 @@ pub async fn handle_ws_search(socket: WebSocket, state: &AppState) {
 
     // Send ping every 10 seconds in background thread
     let tx_ping = tx.clone();
-    tokio::spawn(async move {
+    let ping_task = tokio::spawn(async move {
         loop {
             time::sleep(Duration::from_secs(10)).await;
             println!("WebSocket: Sending ping");
@@ -571,6 +573,7 @@ pub async fn handle_ws_search(socket: WebSocket, state: &AppState) {
             break; // Exit on error
         }
     }
+    ping_task.abort();
 }
 
 async fn handle_ws_one(
