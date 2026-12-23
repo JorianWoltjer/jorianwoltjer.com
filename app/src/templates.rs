@@ -52,6 +52,7 @@ pub struct LoginTemplate {
     pub middleware: MiddlewareData,
     pub metadata: Metadata,
     pub turnstile_enabled: bool,
+    pub turnstile_site_key: String,
 }
 
 #[derive(Template)]

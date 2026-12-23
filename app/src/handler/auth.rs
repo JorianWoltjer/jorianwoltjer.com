@@ -13,6 +13,8 @@ use crate::{handler::internal_error, html_template, schema::*, templates::*, App
 
 use super::MiddlewareData;
 
+static TURNSTILE_SITE_KEY: LazyLock<String> =
+    LazyLock::new(|| env::var("TURNSTILE_SITE_KEY").unwrap_or_default());
 static TURNSTILE_SECRET_KEY: LazyLock<Option<String>> = LazyLock::new(|| {
     env::var("TURNSTILE_SECRET_KEY")
         .ok()
@@ -78,6 +80,7 @@ pub async fn get_login(
             middleware,
             metadata: Metadata::only_title(url, "Login"),
             turnstile_enabled: turnstile_enabled(),
+            turnstile_site_key: TURNSTILE_SITE_KEY.clone(),
         },
     )
 }

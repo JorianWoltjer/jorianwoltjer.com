@@ -12,7 +12,7 @@
     <button type="submit"{% if turnstile_enabled %} disabled{% endif %}>Submit</button>
   </form>
   {% if turnstile_enabled %}
-  <div id="login-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAG-PI-nh-pJahiiK" data-action="admin_login" data-size="normal" data-theme="dark"
+  <div id="login-turnstile" class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-action="admin_login" data-size="normal" data-theme="dark"
     data-callback="setTurnstileToken" data-expired-callback="clearTurnstileToken"
     data-error-callback="clearTurnstileToken" data-timeout-callback="clearTurnstileToken"></div>
   {% endif %}
