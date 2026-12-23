@@ -1,4 +1,4 @@
-use std::{error, sync::Arc, time::Duration};
+use std::{error, time::Duration};
 
 use axum::{
     body::Bytes,
@@ -10,12 +10,11 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     Extension, Json,
 };
-use futures::{lock::Mutex, sink::SinkExt, stream::StreamExt};
 use hmac::{Hmac, KeyInit, Mac};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
-use tokio::time;
+use tokio::{sync::Semaphore, time};
 
 use crate::{
     database, extend_slug,
@@ -522,13 +521,20 @@ pub async fn get_search(
     )
 }
 
+static SEARCH_WS_LIMIT: Semaphore = Semaphore::const_new(512);
+
 pub async fn get_search_ws(ws: WebSocketUpgrade, state: State<AppState>) -> Response {
+    let Ok(permit) = SEARCH_WS_LIMIT.try_acquire() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
     println!("WebSocket: Incoming connection");
     ws.max_message_size(2048)
         .max_frame_size(2048)
-        .on_upgrade(|socket| async move {
+        .on_upgrade(move |socket| async move {
             println!("WebSocket: handling...");
-            handle_ws_search(socket, &state).await
+            handle_ws_search(socket, &state).await;
+            drop(permit);
         })
 }
 
@@ -547,38 +553,38 @@ pub enum WebSocketResponse {
     AllPosts { page: u32, posts: Vec<Post> },
 }
 
-pub async fn handle_ws_search(socket: WebSocket, state: &AppState) {
-    let (tx, mut rx) = socket.split();
-    let tx = Arc::new(Mutex::new(tx));
+pub async fn handle_ws_search(mut socket: WebSocket, state: &AppState) {
+    let ping_interval = Duration::from_secs(10);
+    let idle_timeout = Duration::from_secs(30);
+    let mut ping = time::interval_at(time::Instant::now() + ping_interval, ping_interval);
 
-    // Send ping every 10 seconds in background thread
-    let tx_ping = tx.clone();
-    let ping_task = tokio::spawn(async move {
+    // Timeout clients that don't respond to pings
+    while let Ok(Some(Ok(msg))) = time::timeout(idle_timeout, async {
         loop {
-            time::sleep(Duration::from_secs(10)).await;
-            println!("WebSocket: Sending ping");
-
-            let mut tx = tx_ping.lock().await;
-            if tx.send(Message::Ping(Bytes::new())).await.is_err() {
-                break; // Connection closed
-            };
+            tokio::select! {
+                msg = socket.recv() => return msg,
+                _ = ping.tick() => {
+                    println!("WebSocket: Sending ping");
+                    if socket.send(Message::Ping(Bytes::new())).await.is_err() {
+                        return None;
+                    }
+                }
+            }
         }
-    });
-
-    // Respond to incoming messages
-    while let Some(Ok(msg)) = rx.next().await {
+    })
+    .await
+    {
         println!("WebSocket: Received {msg:?}");
-        if let Err(err) = handle_ws_one(msg, tx.clone(), state).await {
+        if let Err(err) = handle_ws_one(msg, &mut socket, state).await {
             eprintln!("WebSocket Error: {err}");
-            break; // Exit on error
+            break;
         }
     }
-    ping_task.abort();
 }
 
 async fn handle_ws_one(
     msg: Message,
-    tx: Arc<Mutex<futures::stream::SplitSink<WebSocket, Message>>>,
+    socket: &mut WebSocket,
     state: &AppState,
 ) -> Result<(), Box<dyn error::Error>> {
     if let Message::Text(query) = msg {
@@ -596,12 +602,9 @@ async fn handle_ws_one(
             }
         };
 
-        let response = Message::Text(serde_json::to_string(&response).unwrap().into());
+        let response = Message::Text(serde_json::to_string(&response)?.into());
 
-        let mut tx = tx.lock().await;
-        if tx.send(response).await.is_err() {
-            return Err("Failed to send".into());
-        };
+        socket.send(response).await?;
     }
     Ok(())
 }
